@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { auth, requireAuth, requireRole } from './auth.js';
 import { db } from './db.js';
+import { nextBall, getScore } from './simulator.js';
 
 export const app = express();
 app.use(cors());
@@ -21,10 +22,15 @@ app.get('/api/matches/:id/balls', async (req, res) => {
     'SELECT * FROM balls WHERE match_id=$1 AND seq>$2 ORDER BY seq', [req.params.id, since]);
   res.json({ balls: rows });
 });
+app.get('/api/matches/:id/score', async (req, res) => {
+  if (req.params.id !== 'demo') return res.status(404).json({ error: 'Match not found' });
+  res.json(await getScore());
+});
 
-// The role check works now; the simulator logic comes in step 2.
-app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), (req, res) =>
-  res.status(501).json({ error: 'Simulator not built yet' }));
+app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), async (req, res) => {
+  if (req.params.id !== 'demo') return res.status(404).json({ error: 'Match not found' });
+  res.json({ ball: await nextBall() });
+});
 
 app.use((err, req, res, next) => {
   if (!err.status) console.error(err);
