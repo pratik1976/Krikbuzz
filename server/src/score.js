@@ -13,3 +13,10 @@ export function scorecard(balls) {
     runRate: legal ? Number(((runs * 6) / legal).toFixed(2)) : 0,
   };
 }
+
+export const BUCKETS = ['0-5', '6-10', '11+'];
+export const bucketOf = (runs) => (runs <= 5 ? '0-5' : runs <= 10 ? '6-10' : '11+');
+export const pointsFor = (predicted, actual) => {
+  const gap = Math.abs(BUCKETS.indexOf(predicted) - BUCKETS.indexOf(actual));
+  return gap === 0 ? 10 : gap === 1 ? 3 : 0;
+};

@@ -1,23 +1,39 @@
 import { WebSocketServer } from 'ws';
 import { db } from './db.js';
-import { events } from './simulator.js';
+import { events } from './events.js';
+import { getLeaderboard } from './predictions.js';
 
 export function startHub(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
+  const toMatch = (matchId, message) => {
+    for (const ws of wss.clients) {
+      if (ws.matchId === matchId && ws.readyState === 1) ws.send(message);
+    }
+  };
+
   events.on('ball', (ball) => {
     const message = JSON.stringify(ball);
     for (const ws of wss.clients) {
-      if (ws.matchId !== ball.match_id) continue;
-      if (ws.buffer) ws.buffer.push(ball);
+      if (ws.matchId !== ball.match_id || ws.readyState !== 1) continue;
+      if (ws.buffer) ws.buffer.push(ball); // still replaying missed balls
       else ws.send(message);
     }
+  });
+
+  events.on('chat', (msg) => toMatch(msg.match_id, JSON.stringify(msg)));
+
+  events.on('leaderboard', async (matchId) => {
+    try {
+      const leaderboard = await getLeaderboard(matchId);
+      toMatch(matchId, JSON.stringify({ type: 'leaderboard', leaderboard }));
+    } catch (e) { console.error('Leaderboard push failed:', e.message); }
   });
 
   wss.on('connection', async (ws, req) => {
     const params = new URL(req.url, 'http://localhost').searchParams;
     ws.matchId = params.get('matchId');
-    ws.buffer = []; // holds live balls while missed ones are sent
+    ws.buffer = [];
     ws.on('error', () => {});
     try {
       let last = Number.parseInt(params.get('since'), 10) || 0;

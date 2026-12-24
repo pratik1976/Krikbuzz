@@ -36,3 +36,39 @@ test('balls replay endpoint', async () => {
   const body = await (await fetch(base + '/matches/demo/balls?since=0')).json();
   assert.ok(Array.isArray(body.balls));
 });
+
+const signup = async () => {
+  const r = await post('/auth/signup', {
+    email: `t${Date.now()}${Math.random().toString(36).slice(2)}@test.com`,
+    password: 'secret123', name: 'Tester',
+  });
+  return (await r.json()).token;
+};
+
+test('predictions: validation, duplicates and locking', async () => {
+  const token = await signup();
+  const { innings, balls } = await (await fetch(base + '/matches/demo/score')).json();
+  const p = (body, t) => post('/matches/demo/predictions', body, t);
+  assert.equal((await p({ innings, over: 20, bucket: '0-5' })).status, 401);
+  assert.equal((await p({ innings, over: 20, bucket: 'abc' }, token)).status, 400);
+  assert.equal((await p({ innings, over: 20, bucket: '0-5' }, token)).status, 201);
+  assert.equal((await p({ innings, over: 20, bucket: '6-10' }, token)).status, 409);
+  const last = balls.at(-1);
+  if (last) assert.equal((await p({ innings: last.innings, over: last.over_no, bucket: '0-5' }, token)).status, 423);
+});
+
+test('leaderboard', async () => {
+  const body = await (await fetch(base + '/matches/demo/leaderboard')).json();
+  assert.ok(Array.isArray(body.leaderboard));
+});
+
+test('chat: moderation and rate limit', async () => {
+  const token = await signup();
+  const c = (text) => post('/matches/demo/chat', { text }, token);
+  assert.equal((await post('/matches/demo/chat', { text: 'hi' })).status, 401);
+  assert.equal((await c('What a mishit!')).status, 201);
+  assert.equal((await c('you bastard')).status, 422);
+  const statuses = [];
+  for (let i = 0; i < 5; i++) statuses.push((await c(`Nice over ${i}`)).status);
+  assert.ok(statuses.includes(429), `expected a 429, got ${statuses}`);
+});

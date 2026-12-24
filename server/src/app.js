@@ -3,6 +3,8 @@ import cors from 'cors';
 import { auth, requireAuth, requireRole } from './auth.js';
 import { db } from './db.js';
 import { nextBall, getScore } from './simulator.js';
+import { predictions } from './predictions.js';
+import { chat } from './chat.js';
 
 export const app = express();
 app.use(cors());
@@ -31,6 +33,8 @@ app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), async (
   if (req.params.id !== 'demo') return res.status(404).json({ error: 'Match not found' });
   res.json({ ball: await nextBall() });
 });
+
+app.use('/api/matches', predictions, chat);
 
 app.use((err, req, res, next) => {
   if (!err.status) console.error(err);

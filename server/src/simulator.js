@@ -1,13 +1,15 @@
-import { EventEmitter } from 'node:events';
 import { db } from './db.js';
+import { events } from './events.js';
 import { scorecard, isLegal } from './score.js';
-
-export const events = new EventEmitter();
+import { scoreOver } from './predictions.js';
 
 const teams = [
   ['Arjun', 'Vikram', 'Rahul', 'Sameer', 'Dev', 'Kabir', 'Imran', 'Nikhil', 'Farhan', 'Joseph', 'Manav'],
   ['Rohan', 'Aditya', 'Karan', 'Yash', 'Harsh', 'Omkar', 'Zaid', 'Pranav', 'Sahil', 'Tejas', 'Ankit'],
 ];
+
+const safeScore = (...args) =>
+  scoreOver(...args).catch((e) => console.error('Scoring failed:', e.message));
 
 const inningsBalls = async (cycle, innings) => (await db.query(
   `SELECT * FROM balls WHERE match_id='demo' AND cycle=$1 AND innings=$2 ORDER BY seq`,
@@ -46,6 +48,7 @@ function outcome() {
 async function bowl() {
   let { cycle, innings, target, lastSeq, balls, runs, wickets, legal } = await getScore();
   if (wickets >= 10 || legal >= 120 || (target && runs >= target)) {
+    if (balls.length) await safeScore('demo', cycle, innings, balls.at(-1).over_no);
     if (innings === 1) innings = 2;
     else { cycle++; innings = 1; }
     balls = [];
@@ -62,6 +65,7 @@ async function bowl() {
       striker(balls, teams[innings - 1]), teams[2 - innings][6 + ((over - 1) % 5)],
       o.runs, o.extras, o.type, o.wicket]);
   events.emit('ball', { type: 'ball', ...ball, score: scorecard([...balls, ball]) });
+  if (isLegal(ball) && ball.ball_no === 6) await safeScore('demo', cycle, innings, ball.over_no);
   return ball;
 }
 
@@ -75,8 +79,9 @@ export function nextBall() {
 
 export function startSimulator() {
   const loop = async () => {
+    const started = Date.now();
     await nextBall().catch((e) => console.error('Simulator:', e.message));
-    setTimeout(loop, 2000);
+    setTimeout(loop, Math.max(0, 2500 - (Date.now() - started)));
   };
   loop();
 }
