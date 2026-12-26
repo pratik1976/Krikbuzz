@@ -1,5 +1,5 @@
 import { db } from './db.js';
-import { events } from './events.js';
+import { publish, isLeader } from './bus.js';
 import { scorecard, isLegal } from './score.js';
 import { scoreOver } from './predictions.js';
 
@@ -48,10 +48,10 @@ function outcome() {
 async function bowl() {
   let { cycle, innings, target, lastSeq, balls, runs, wickets, legal } = await getScore();
   if (wickets >= 10 || legal >= 120 || (target && runs >= target)) {
-  if (balls.length) {
+    if (balls.length) {
       await safeScore('demo', cycle, innings, balls.at(-1).over_no);
-      events.emit('innings_end', { match_id: 'demo', cycle, innings });
-  }
+      publish('innings_end', { match_id: 'demo', cycle, innings });
+    }
     if (innings === 1) innings = 2;
     else { cycle++; innings = 1; }
     balls = [];
@@ -67,23 +67,28 @@ async function bowl() {
     [lastSeq + 1, cycle, innings, over, (legal % 6) + 1,
       striker(balls, teams[innings - 1]), teams[2 - innings][6 + ((over - 1) % 5)],
       o.runs, o.extras, o.type, o.wicket]);
-  events.emit('ball', { type: 'ball', ...ball, score: scorecard([...balls, ball]) });
+  publish('ball', { type: 'ball', ...ball, score: scorecard([...balls, ball]) });
   if (isLegal(ball) && ball.ball_no === 6) await safeScore('demo', cycle, innings, ball.over_no);
   return ball;
 }
 
-// Runs one delivery at a time, so two balls never get the same seq.
+// Runs one delivery at a time on this instance
 let queue = Promise.resolve();
 export function nextBall() {
-  const result = queue.then(bowl);
+  const result = queue.then(async () => {
+    // Another instance may insert the same seq first; the database refuses the duplicate, so try again
+    for (let i = 0; i < 3; i++) {
+      try { return await bowl(); } catch (e) { if (e.code !== '23505') throw e; }
+    }
+    throw new Error('Could not place the ball, please try again');
+  });
   queue = result.catch(() => {});
   return result;
 }
-
 export function startSimulator() {
   const loop = async () => {
     const started = Date.now();
-    await nextBall().catch((e) => console.error('Simulator:', e.message));
+    if (isLeader()) await nextBall().catch((e) => console.error('Simulator:', e.message));
     setTimeout(loop, Math.max(0, 2500 - (Date.now() - started)));
   };
   loop();

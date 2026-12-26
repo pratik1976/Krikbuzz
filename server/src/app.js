@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { push } from './push.js';
+import { INSTANCE, isLeader, redisOn } from './bus.js';
 
 export const app = express();
 app.set('trust proxy', 1);
@@ -18,6 +19,8 @@ app.use(cors());
 app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/instance', (req, res) =>
+  res.json({ instance: INSTANCE.slice(0, 8), leader: isLeader(), redis: redisOn }));
 app.use('/api/auth', auth);
 app.use('/api', push);
 

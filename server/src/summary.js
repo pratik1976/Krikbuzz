@@ -3,6 +3,7 @@ import { db } from './db.js';
 import { events } from './events.js';
 import { requireMatch } from './http.js';
 import { callAI, parseJson } from './llm.js';
+import { publish, isLeader } from './bus.js';
 import { factsOf, headlineOf, fallbackHighlights, numbersOk } from './grounding.js';
 
 export const summaries = Router();
@@ -34,10 +35,11 @@ async function summariseInnings(matchId, cycle, innings) {
     `INSERT INTO innings_summaries (match_id, cycle, innings, headline, highlights)
      VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
     [matchId, cycle, innings, headline, JSON.stringify(highlights)]);
-  events.emit('summary', { type: 'summary', match_id: matchId, cycle, innings, headline, highlights });
+  publish('summary', {type: 'summary', match_id: matchId, cycle, innings, headline, highlights });
 }
 
 export function startSummaries() {
+  if (!isLeader()) return;
   events.on('innings_end', (e) => {
     summariseInnings(e.match_id, e.cycle, e.innings)
       .catch((err) => console.error('Summary failed:', err.message));

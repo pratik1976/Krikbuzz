@@ -3,6 +3,7 @@ import * as webpushModule from 'web-push';
 import { db } from './db.js';
 import { events } from './events.js';
 import { requireMatch } from './http.js';
+import { isLeader } from './bus.js';
 
 const webpush = webpushModule.default ?? webpushModule;
 
@@ -47,6 +48,7 @@ export function startPush() {
   if (testFours) console.warn('PUSH_TEST is on: notifying on fours as well as wickets');
 
   events.on('ball', async (ball) => {
+    if (!isLeader()) return;
     const isFour = testFours && ball.runs === 4;
     if (!ball.wicket && !isFour) return;
     console.log(`${ball.wicket ? 'Wicket' : 'Four'} at seq ${ball.seq}, sending push...`);
