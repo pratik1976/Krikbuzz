@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 const isLegal = (b) => b.extra_type !== 'wide' && b.extra_type !== 'noball';
@@ -20,11 +20,18 @@ export function scorecard(balls) {
 export function useLiveMatch(matchId = 'demo') {
   const [balls, setBalls] = useState([]);
   const [target, setTarget] = useState(null);
+  const [chat, setChat] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [summaries, setSummaries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [connection, setConnection] = useState('connecting'); // connecting | live | reconnecting
   const [attempt, setAttempt] = useState(0);
   const lastSeq = useRef(0);
+
+  // Safe to call twice with the same message: duplicates are ignored
+  const addChat = useCallback((m) =>
+    setChat((all) => (all.some((x) => x.id === m.id) ? all : [...all, m].slice(-100))), []);
 
   useEffect(() => {
     let ws, timer, closed = false, retries = 0;
@@ -34,12 +41,29 @@ export function useLiveMatch(matchId = 'demo') {
     const refreshTarget = () =>
       api(`/matches/${matchId}/score`).then((s) => setTarget(s.target)).catch(() => {});
 
+    const refreshSide = () => {
+      api(`/matches/${matchId}/chat`).then((d) => setChat(d.messages)).catch(() => {});
+      api(`/matches/${matchId}/leaderboard`).then((d) => setLeaderboard(d.leaderboard)).catch(() => {});
+      api(`/matches/${matchId}/summaries`).then((d) => setSummaries(d.summaries)).catch(() => {});
+    };
+
     const onMessage = (msg) => {
-      if (msg.type === 'commentary') {
-        setBalls((all) => all.map((b) => (b.seq === msg.seq ? { ...b, commentary: msg.commentary } : b)));
-        return;
+      switch (msg.type) {
+        case 'commentary':
+          setBalls((all) => all.map((b) => (b.seq === msg.seq ? { ...b, commentary: msg.commentary } : b)));
+          return;
+        case 'chat': addChat(msg); return;
+        case 'leaderboard': setLeaderboard(msg.leaderboard); return;
+        case 'summary':
+          setSummaries((all) => [
+            ...all.filter((s) => s.cycle === msg.cycle && s.innings !== msg.innings),
+            { cycle: msg.cycle, innings: msg.innings, headline: msg.headline, highlights: msg.highlights },
+          ].sort((a, b) => a.innings - b.innings));
+          return;
+        case 'ball': break;
+        default: return;
       }
-      if (msg.type !== 'ball' || msg.seq <= lastSeq.current) return; // ignore duplicates
+      if (msg.seq <= lastSeq.current) return; // ignore duplicates
       lastSeq.current = msg.seq;
       const { type, score, ...ball } = msg;
       setBalls((all) => {
@@ -55,7 +79,7 @@ export function useLiveMatch(matchId = 'demo') {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       // Send the last seq we saw, so the server replays everything we missed
       ws = new WebSocket(`${proto}://${location.host}/ws?matchId=${matchId}&since=${lastSeq.current}`);
-      ws.onopen = () => { retries = 0; setConnection('live'); };
+      ws.onopen = () => { retries = 0; setConnection('live'); refreshSide(); };
       ws.onmessage = (e) => onMessage(JSON.parse(e.data));
       ws.onclose = () => {
         if (closed) return;
@@ -81,7 +105,8 @@ export function useLiveMatch(matchId = 'demo') {
       });
 
     return () => { closed = true; clearTimeout(timer); ws?.close(); };
-  }, [matchId, attempt]);
+  }, [matchId, attempt, addChat]);
 
-  return { balls, target, loading, error, connection, reload: () => setAttempt((n) => n + 1) };
+  return { balls, target, chat, addChat, leaderboard, summaries, loading, error, connection,
+    reload: () => setAttempt((n) => n + 1) };
 }
