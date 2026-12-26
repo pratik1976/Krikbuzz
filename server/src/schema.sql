@@ -51,3 +51,12 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 INSERT INTO matches (id, title)
 VALUES ('demo', 'Demo XI vs Challengers')
 ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS innings_summaries (
+  match_id TEXT NOT NULL REFERENCES matches(id),
+  cycle INT NOT NULL,
+  innings INT NOT NULL,
+  headline TEXT NOT NULL,
+  highlights JSONB NOT NULL,
+  PRIMARY KEY (match_id, cycle, innings)
+);

@@ -5,8 +5,11 @@ import { db } from './db.js';
 import { nextBall, getScore } from './simulator.js';
 import { predictions } from './predictions.js';
 import { chat } from './chat.js';
+import { ask } from './ask.js';
+import { summaries } from './summary.js';
 
 export const app = express();
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '10kb' }));
 
@@ -34,7 +37,7 @@ app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), async (
   res.json({ ball: await nextBall() });
 });
 
-app.use('/api/matches', predictions, chat);
+app.use('/api/matches', predictions, chat, ask, summaries);
 
 app.use((err, req, res, next) => {
   if (!err.status) console.error(err);

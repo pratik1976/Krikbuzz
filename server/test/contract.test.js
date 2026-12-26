@@ -72,3 +72,12 @@ test('chat: moderation and rate limit', async () => {
   for (let i = 0; i < 5; i++) statuses.push((await c(`Nice over ${i}`)).status);
   assert.ok(statuses.includes(429), `expected a 429, got ${statuses}`);
 });
+
+test('ask the match', async () => {
+  assert.equal((await post('/matches/demo/ask', {})).status, 400);
+  const ok = await post('/matches/demo/ask', { question: 'Who is the top scorer?' });
+  assert.equal(ok.status, 200);
+  assert.equal(typeof (await ok.json()).answer, 'string');
+  const refused = await (await post('/matches/demo/ask', { question: 'What is the weather in Mumbai?' })).json();
+  assert.match(refused.answer, /only answer/);
+});

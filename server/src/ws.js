@@ -21,7 +21,9 @@ export function startHub(server) {
     }
   });
 
-  events.on('chat', (msg) => toMatch(msg.match_id, JSON.stringify(msg)));
+   for (const type of ['chat', 'commentary', 'summary']) {
+    events.on(type, (msg) => toMatch(msg.match_id, JSON.stringify(msg)));
+  }
 
   events.on('leaderboard', async (matchId) => {
     try {

@@ -48,7 +48,10 @@ function outcome() {
 async function bowl() {
   let { cycle, innings, target, lastSeq, balls, runs, wickets, legal } = await getScore();
   if (wickets >= 10 || legal >= 120 || (target && runs >= target)) {
-    if (balls.length) await safeScore('demo', cycle, innings, balls.at(-1).over_no);
+  if (balls.length) {
+      await safeScore('demo', cycle, innings, balls.at(-1).over_no);
+      events.emit('innings_end', { match_id: 'demo', cycle, innings });
+  }
     if (innings === 1) innings = 2;
     else { cycle++; innings = 1; }
     balls = [];
