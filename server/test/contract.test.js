@@ -81,3 +81,10 @@ test('ask the match', async () => {
   const refused = await (await post('/matches/demo/ask', { question: 'What is the weather in Mumbai?' })).json();
   assert.match(refused.answer, /only answer/);
 });
+
+test('push subscription validation', async () => {
+  assert.equal((await post('/matches/demo/push/subscribe', { subscription: {} })).status, 400);
+  const sub = { endpoint: `https://example.com/push/${Date.now()}`, keys: { p256dh: 'a', auth: 'b' } };
+  assert.equal((await post('/matches/demo/push/subscribe', { subscription: sub })).status, 201);
+  assert.equal((await post('/push/unsubscribe', { endpoint: sub.endpoint })).status, 200);
+});

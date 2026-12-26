@@ -10,6 +10,7 @@ import { summaries } from './summary.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { push } from './push.js';
 
 export const app = express();
 app.set('trust proxy', 1);
@@ -18,6 +19,7 @@ app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', auth);
+app.use('/api', push);
 
 app.get('/api/matches', async (req, res) => {
   const { rows } = await db.query('SELECT id, title FROM matches');

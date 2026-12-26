@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveMatch } from './useLiveMatch.js';
 import { getSession, saveSession } from './api.js';
 import Scoreboard from './components/Scoreboard.jsx';
@@ -9,6 +9,7 @@ import Leaderboard from './components/Leaderboard.jsx';
 import Chat from './components/Chat.jsx';
 import AskMatch from './components/AskMatch.jsx';
 import Login from './components/Login.jsx';
+import AlertsButton from './components/AlertsButton.jsx';
 
 const STATUS = { connecting: 'Connecting...', live: 'Live', reconnecting: 'Reconnecting...' };
 const TABS = [['live', 'Live'], ['predict', 'Predict'], ['chat', 'Chat'], ['ask', 'Ask']];
@@ -18,6 +19,14 @@ export default function App() {
   const [session, setSession] = useState(getSession());
   const [showLogin, setShowLogin] = useState(false);
   const [tab, setTab] = useState('live');
+
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
 
   const logout = () => { saveSession(null); setSession(null); };
   const askLogin = () => { setShowLogin(true); window.scrollTo({ top: 0 }); };
@@ -35,6 +44,11 @@ export default function App() {
       </header>
 
       <main>
+        {!online && (
+          <p className="card offline" role="status">
+            You're offline. Showing the last scorecard saved on this device.
+          </p>
+        )}
         {showLogin && !session && (
           <Login onDone={(s) => { setSession(s); setShowLogin(false); }} />
         )}
@@ -55,8 +69,8 @@ export default function App() {
                   {name}
                 </button>
               ))}
-            </nav>
-            {tab === 'live' && (<><BallFeed balls={live.balls} /><Summary summaries={live.summaries} /></>)}
+            </nav>            
+            {tab === 'live' && (<><AlertsButton /><BallFeed balls={live.balls} /><Summary summaries={live.summaries} /></>)}
             {tab === 'predict' && (
               <>
                 <Predictions session={session} last={live.balls.at(-1)} leaderboard={live.leaderboard} onLogin={askLogin} />
