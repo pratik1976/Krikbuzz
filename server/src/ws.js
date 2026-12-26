@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { db } from './db.js';
 import { events } from './events.js';
 import { getLeaderboard } from './predictions.js';
+import { presence } from './presence.js';
 
 export function startHub(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
@@ -33,6 +34,8 @@ export function startHub(server) {
   });
 
   wss.on('connection', async (ws, req) => {
+    presence.count++;
+    ws.on('close', () => { presence.count--; });
     const params = new URL(req.url, 'http://localhost').searchParams;
     ws.matchId = params.get('matchId');
     ws.buffer = [];

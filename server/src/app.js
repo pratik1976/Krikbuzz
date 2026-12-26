@@ -7,6 +7,9 @@ import { predictions } from './predictions.js';
 import { chat } from './chat.js';
 import { ask } from './ask.js';
 import { summaries } from './summary.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const app = express();
 app.set('trust proxy', 1);
@@ -38,6 +41,13 @@ app.post('/api/matches/:id/simulate', requireAuth, requireRole('admin'), async (
 });
 
 app.use('/api/matches', predictions, chat, ask, summaries);
+
+// Serve the built React app, if it exists (production)
+const dist = fileURLToPath(new URL('../../client/dist', import.meta.url));
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/^\/(?!api|ws).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
 
 app.use((err, req, res, next) => {
   if (!err.status) console.error(err);
