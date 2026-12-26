@@ -50,28 +50,36 @@ export default function AskMatch() {
   }
 
   return (
-    <section className="card" aria-label="Ask the match">
+    <section className="panel ask-panel" aria-label="Ask the match">
       <h2>Ask the match</h2>
-      <p className="muted">Answers come from the recorded balls of this match only.</p>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+      <p className="muted">Ask about the score, players or key moments.</p>
+      <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(); }}>
         <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200}
           placeholder="Ask anything about the match" aria-label="Your question" />
         {Recognition && (
-          <button type="button" className="mic" onClick={listen} disabled={busy || listening}
-            aria-label={listening ? 'Listening' : 'Ask by voice'}>{listening ? '...' : '🎤'}</button>
+          <button type="button" className={`mic-button ${listening ? 'listening' : ''}`} onClick={listen} disabled={busy || listening}
+            aria-label={listening ? 'Listening' : 'Ask by voice'}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a4 4 0 004-4V7a4 4 0 00-8 0v4a4 4 0 004 4zM5 11v1a7 7 0 0014 0v-1M12 19v3M8 22h8" /></svg>
+          </button>
         )}
-        <button className="primary" disabled={busy || !question.trim()}>{busy ? '...' : 'Ask'}</button>
+        <button className="ask-button" disabled={busy || !question.trim()}>{busy ? 'Asking' : 'Ask'}</button>
       </form>
-      {listening && <p className="muted" role="status">Listening... ask your question now.</p>}
-      <label className="check">
-        <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} />
-        Read answers aloud
+      {listening && <p className="listening-text" role="status">Listening, ask your question now</p>}
+      <label className="read-switch">
+        <button type="button" className={`toggle ${speak ? 'on' : ''}`} role="switch" aria-checked={speak}
+          onClick={() => setSpeak((value) => !value)}><i /></button>
+        <span>Read answers aloud</span>
       </label>
-      <div className="chips">
+      <div className="suggestion-chips">
         {IDEAS.map((q) => <button key={q} className="chip" disabled={busy} onClick={() => ask(q)}>{q}</button>)}
       </div>
       <div aria-live="polite">
-        {answer && <p className="answer">{answer}</p>}
+        {answer && (
+          <div className="answer-card">
+            <p>{answer}</p>
+            <small>From this match's recorded balls</small>
+          </div>
+        )}
         {error && <p role="alert" className="error">{error}</p>}
       </div>
     </section>

@@ -55,10 +55,13 @@ export default function AlertsButton() {
   }
 
   return (
-    <div className="alerts">
-      <button className={on ? 'chip on' : 'chip'} aria-pressed={on} disabled={busy} onClick={toggle}>
-        {on ? '🔔 Wicket alerts on' : '🔕 Get wicket alerts'}
-      </button>
+    <div className="panel alerts-panel">
+      <div className="alert-copy">
+        <strong>Wicket alerts</strong>
+        <span>Get a notification when a wicket falls</span>
+      </div>
+      <button className={`toggle ${on ? 'on' : ''}`} type="button" role="switch" aria-checked={on}
+        aria-label="Wicket alerts" disabled={busy} onClick={toggle}><i /></button>
       {error && <p role="alert" className="error">{error}</p>}
     </div>
   );
