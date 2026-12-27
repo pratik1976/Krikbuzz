@@ -10,6 +10,7 @@ import Chat from './components/Chat.jsx';
 import AskMatch from './components/AskMatch.jsx';
 import Login from './components/Login.jsx';
 import AlertsButton from './components/AlertsButton.jsx';
+import ProfileMenu from './components/ProfileMenu.jsx';
 
 const STATUS = { connecting: 'Connecting...', live: 'Live', reconnecting: 'Reconnecting...' };
 const TABS = [['live', 'Live'], ['predict', 'Predict'], ['chat', 'Chat'], ['ask', 'Ask']];
@@ -19,10 +20,6 @@ function TabIcon({ type }) {
   if (type === 'chat') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-8 8H6l-3 2 1-5a8 8 0 1117-5z" /></svg>;
   if (type === 'ask') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 018 8c0 5-4 8-8 10-4-2-8-5-8-10a8 8 0 018-8zM9.5 9.5a2.5 2.5 0 115-1c0 2-2.5 2-2.5 4M12 16h.01" /></svg>;
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 3-7 2 2h3" /></svg>;
-}
-
-function initials(name = '') {
-  return name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 }
 
 export default function App() {
@@ -64,9 +61,7 @@ export default function App() {
             <i aria-hidden="true" />{STATUS[live.connection].replace('...', '')}
           </span>
           {session ? (
-            <button className="avatar" onClick={logout} aria-label={`Log out ${session.user.name}`} title="Log out">
-              {initials(session.user.name)}
-            </button>
+            <ProfileMenu user={session.user} onLogout={logout} />
           ) : (
             <button className="login-button" ref={loginTrigger} onClick={askLogin}>Log in</button>
           )}

@@ -9,6 +9,7 @@ const open = (since) => new Promise((resolve, reject) => {
   ws.times = {};
   ws.onmessage = (e) => {
     const b = JSON.parse(e.data);
+    if (b.type !== 'ball') return; // commentary, chat and leaderboard messages also arrive
     ws.seqs.push(b.seq);
     ws.times[b.seq] = Date.now();
   };
